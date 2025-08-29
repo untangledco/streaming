@@ -77,10 +77,10 @@ func parseSegment(items chan item, leading item) (*Segment, error) {
 			it = <-segItems
 			seg.Title = it.val
 
-
 		case tagByteRange:
 			it = <-segItems
-			r, err := parseByteRange(it.val)
+			bbValue := strings.Trim(it.val, `"`)
+			r, err := parseByteRange(bbValue)
 			if err != nil {
 				return nil, fmt.Errorf("parse byte range: %w", err)
 			}
@@ -219,6 +219,8 @@ func parseMap(items chan item) (Map, error) {
 		switch it.typ {
 		case itemError:
 			return mmap, errors.New(it.val)
+		case itemComma:
+			continue
 		case itemNewline:
 			return mmap, nil
 		}
@@ -236,7 +238,8 @@ func parseMap(items chan item) (Map, error) {
 		case "URI":
 			mmap.URI = strings.Trim(it.val, `"`)
 		case "BYTERANGE":
-			r, err := parseByteRange(it.val)
+			bbValue := strings.Trim(it.val, `"`)
+			r, err := parseByteRange(bbValue)
 			if err != nil {
 				return Map{}, fmt.Errorf("parse byte range: %w", err)
 			}
@@ -300,7 +303,7 @@ func (seg *Segment) MarshalText() ([]byte, error) {
 	// we do .03f for the same precision as test-streams.mux.dev.
 	durTag := fmt.Sprintf("%s:%.03f", tagSegmentDuration, float32(us)/1e6)
 	if seg.Title != "" {
-		durTag += ","+seg.Title
+		durTag += "," + seg.Title
 	}
 	tags = append(tags, durTag)
 	tags = append(tags, seg.URI)

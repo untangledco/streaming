@@ -62,3 +62,40 @@ small.m3u8`,
 		})
 	}
 }
+
+func TestWrite(t *testing.T) {
+	var cases = []struct {
+		name  string
+		v     IFrameInfo
+		want  string
+		valid bool
+	}{
+		{
+			"simple",
+			IFrameInfo{
+				URI:       "0_hd_hls/0_hd_1000_IFRAME.m3u8",
+				Bandwidth: 41666,
+			},
+			`#EXT-X-I-FRAME-STREAM-INF:BANDWIDTH=41666,URI="0_hd_hls/0_hd_1000_IFRAME.m3u8"`,
+			true,
+		},
+	}
+
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			buf := &bytes.Buffer{}
+			_, err := writeIframeVariant(buf, &tt.v)
+			if err != nil && tt.valid {
+				t.Fatalf("non-nil error for valid i-frame variant %v: %v", tt.v, err)
+			} else if !tt.valid && err == nil {
+				t.Fatalf("nil error for invalid i-frame variant %v: %v", tt.v, err)
+			}
+			got := strings.TrimSpace(buf.String()) // trim newline
+			if got != tt.want {
+				t.Errorf("unexpected i-frame variant text")
+				t.Logf("got: %s", got)
+				t.Logf("want: %s", tt.want)
+			}
+		})
+	}
+}

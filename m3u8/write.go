@@ -42,6 +42,12 @@ func Encode(w io.Writer, p *Playlist) error {
 		}
 	}
 
+	for i, v := range p.Iframes {
+		if _, err := writeIframeVariant(w, &v); err != nil {
+			return fmt.Errorf("write i-frame variant %d: %w", i, err)
+		}
+	}
+
 	for i, sd := range p.SessionData {
 		if _, err := writeSessionData(w, sd); err != nil {
 			return fmt.Errorf("write session data %d: %w", i, err)
@@ -55,6 +61,16 @@ func Encode(w io.Writer, p *Playlist) error {
 }
 
 func writeVariant(w io.Writer, v *Variant) (n int, err error) {
+	if v.Bandwidth <= 0 {
+		return 0, fmt.Errorf("invalid bandwidth %d: must be larger than zero", v.Bandwidth)
+	}
+	if v.URI == "" {
+		return 0, fmt.Errorf("empty URI")
+	}
+	return fmt.Fprintln(w, v)
+}
+
+func writeIframeVariant(w io.Writer, v *IFrameInfo) (n int, err error) {
 	if v.Bandwidth <= 0 {
 		return 0, fmt.Errorf("invalid bandwidth %d: must be larger than zero", v.Bandwidth)
 	}

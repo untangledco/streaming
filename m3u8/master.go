@@ -182,9 +182,13 @@ type Variant struct {
 	Video          string
 	Subtitles      string
 	ClosedCaptions string // May be NoClosedCaptions to explicitly signal no rendition.
+
+	// Outdate Vesrsion up to 6
+	ProgramID *int
 }
 
-func (v Variant) String() string {
+// variantAttributes return list of marshaled attributes
+func variantAttributes(v Variant) []string {
 	var attrs []string
 	attrs = append(attrs, fmt.Sprintf("BANDWIDTH=%d", v.Bandwidth))
 	if v.AverageBandwidth > 0 {
@@ -214,6 +218,14 @@ func (v Variant) String() string {
 	if v.ClosedCaptions != "" && v.ClosedCaptions != NoClosedCaptions {
 		attrs = append(attrs, fmt.Sprintf("CLOSED-CAPTIONS=%q", v.ClosedCaptions))
 	}
+	if v.ProgramID != nil {
+		attrs = append(attrs, fmt.Sprintf("PROGRAM-ID=%d", *v.ProgramID))
+	}
+	return attrs
+}
+
+func (v Variant) String() string {
+	attrs := variantAttributes(v)
 	return fmt.Sprintf("%s:%s\n%s", tagVariant, strings.Join(attrs, ","), v.URI)
 }
 
@@ -249,6 +261,14 @@ func (l HDCPLevel) String() string {
 // - Subtitles
 // - ClosedCaptions
 type IFrameInfo Variant
+
+func (iv IFrameInfo) String() string {
+	attrs := variantAttributes(Variant(iv))
+	if iv.URI != "" {
+		attrs = append(attrs, fmt.Sprintf("URI=%q", iv.URI))
+	}
+	return fmt.Sprintf("%s:%s\n", tagIFrame, strings.Join(attrs, ","))
+}
 
 // SessionData represents the EXT-X-SESSION-DATA tag.
 type SessionData struct {
