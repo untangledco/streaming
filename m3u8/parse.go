@@ -21,6 +21,7 @@ const (
 	tagEndList             = "#EXT-X-ENDLIST"              // RFC 8216, 4.4.3.4
 	tagIndependentSegments = "#EXT-X-INDEPENDENT-SEGMENTS" // RFC 8216, 4.3.5.1
 	tagSessionData         = "#EXT-X-SESSION-DATA"         // RFC 8216, 4.3.4.4
+	tagIFrame              = "#EXT-X-I-FRAME-STREAM-INF"   // RFC 8216, 4.3.4.3
 )
 
 func Decode(rd io.Reader) (*Playlist, error) {
@@ -66,6 +67,14 @@ func Decode(rd io.Reader) (*Playlist, error) {
 				return p, fmt.Errorf("parse variant: %w", err)
 			}
 			p.Variants = append(p.Variants, *variant)
+
+		case tagIFrame:
+			variant, err := parseVariant(lex.items)
+			if err != nil {
+				return p, fmt.Errorf("parse i-frame variant: %w", err)
+			}
+			p.Iframes = append(p.Iframes, IFrameInfo(*variant))
+
 		case tagRendition:
 			rend, err := parseRendition(lex.items)
 			if err != nil {
@@ -88,7 +97,7 @@ func Decode(rd io.Reader) (*Playlist, error) {
 			}
 			p.TargetDuration = dur
 
-		case tagSegmentDuration, tagByteRange, tagKey:
+		case tagSegmentDuration, tagByteRange, tagKey, tagMap:
 			segment, err := parseSegment(lex.items, it)
 			if err != nil {
 				return p, fmt.Errorf("parse segment: %w", err)
@@ -122,7 +131,12 @@ func parseVariant(items chan item) (*Variant, error) {
 		switch it.typ {
 		case itemError:
 			return nil, errors.New(it.val)
-		case itemComma, itemNewline:
+		case itemComma:
+			continue
+		case itemNewline:
+			if v.URI != "" {
+				return &v, nil
+			}
 			continue
 		case itemURL:
 			v.URI = it.val
@@ -139,9 +153,23 @@ func parseVariant(items chan item) (*Variant, error) {
 		}
 
 		switch attr.val {
-		case "PROGRAM-ID", "NAME":
+		case "PROGRAM-ID":
 			// parsing PROGRAM-ID attribute unsupported; removed in HLS version 6
 			// NAME is non-standard, should be set in Rendition.
+			it = <-items
+			if it.typ != itemNumber {
+				return nil, fmt.Errorf("parse program-id: unexpected %s", it)
+			}
+			n, err := strconv.Atoi(it.val)
+			if err != nil {
+				return nil, fmt.Errorf("parse program-id: %w", err)
+			}
+			v.ProgramID = &n
+
+		case "NAME":
+			// just skip
+			<-items
+
 		case "BANDWIDTH", "AVERAGE-BANDWIDTH":
 			it = <-items
 			if it.typ != itemNumber {
@@ -205,7 +233,15 @@ func parseVariant(items chan item) (*Variant, error) {
 			if it.typ != itemString {
 				return nil, fmt.Errorf("parse closed-captions: unexpected %s", it)
 			}
+
 			v.ClosedCaptions = strings.Trim(it.val, `"`)
+		case "URI":
+			it = <-items
+			if it.typ != itemString {
+				return nil, fmt.Errorf("parse URI: unexpected %s", it)
+			}
+			v.URI = strings.Trim(it.val, `"`)
+
 		default:
 			return nil, fmt.Errorf("unknown attribute %s", attr.val)
 		}

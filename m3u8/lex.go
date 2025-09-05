@@ -243,6 +243,9 @@ func lexAttrs(l *lexer) stateFn {
 
 func lexAttrValue(l *lexer) stateFn {
 	r := l.next()
+	if r == '@' {
+		r = l.next()
+	}
 	switch r {
 	case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.', ':':
 		return lexNumber(l)
@@ -294,7 +297,6 @@ Loop:
 	}
 	return lexAttrs(l)
 }
-
 
 func lexQString(l *lexer) stateFn {
 	for {

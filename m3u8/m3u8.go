@@ -34,6 +34,7 @@ type Playlist struct {
 	// Master playlist
 	Media       []Rendition
 	Variants    []Variant
+	Iframes     []IFrameInfo
 	SessionData []SessionData
 	SessionKey  *Key
 }
